@@ -2,7 +2,7 @@
 
 ## Current Status
 
-This foundation does not yet implement authentication, authorization, production secrets management, file encryption, or production deployment controls.
+This foundation includes a development-only authentication and organization workspace flow. It does not yet implement production authentication, production authorization hardening, production secrets management, file encryption, or production deployment controls.
 
 Security is documented now so future implementation work starts with clear expectations.
 
@@ -21,14 +21,17 @@ Security is documented now so future implementation work starts with clear expec
 
 Authentication proves who a user is.
 
-Future implementation should choose an identity provider and session strategy before building protected product pages.
+The current implementation uses a local development session cookie and seeded users. This is only for local MVP foundation testing.
+
+TODO: Choose a production identity provider and session strategy before using protected product pages outside local development.
 
 Questions to decide:
 
 - Which identity provider will be used?
 - Will users sign in with email, SSO, or both?
-- How are sessions stored and revoked?
+- How are sessions stored, signed, rotated, and revoked?
 - How are organization invitations handled?
+- How will CSRF protection be enforced for state-changing actions?
 
 ## Authorization And RBAC
 

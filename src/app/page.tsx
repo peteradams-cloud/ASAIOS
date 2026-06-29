@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const foundationItems = [
   "Next.js application shell",
   "TypeScript configuration",
@@ -23,6 +25,20 @@ export default function Home() {
             back until the foundation, documentation, and local setup are
             stable.
           </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white"
+              href="/login"
+            >
+              Development login
+            </Link>
+            <Link
+              className="rounded-md border border-black/15 px-4 py-2 text-sm font-semibold"
+              href="/app"
+            >
+              Open workspace
+            </Link>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
