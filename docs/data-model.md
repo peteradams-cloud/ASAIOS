@@ -2,9 +2,9 @@
 
 ## Overview
 
-The MVP data model should support a secure multi-tenant innovation system. Multi-tenant means multiple organizations can use the same application while their data remains separated.
+The MVP data model supports a secure multi-tenant innovation system. Multi-tenant means multiple organizations can use the same application while their data remains separated.
 
-The current Prisma schema contains a small starter foundation. Future tasks should expand it carefully with migrations, seed data, and tests where practical.
+The current Prisma schema now contains the initial InnovationOS domain model for organizations, memberships, projects, uploaded files, evidence, innovation records, IP recommendations, patent and trade secret tracking, AI assets, competitors, reports, and audit logs.
 
 ## Tenant Boundary
 
@@ -25,7 +25,7 @@ Represents a customer, client, or internal operating group.
 
 Key relationships:
 
-- Has many users.
+- Has many memberships.
 - Has many projects.
 - Owns reports, audit logs, files, and innovation records.
 
@@ -35,15 +35,15 @@ Represents a person who can access the system.
 
 Key relationships:
 
-- Belongs to an organization.
-- Has one or more roles.
-- Can upload files, contribute evidence, review records, and generate reports depending on permissions.
+- Has one or more organization memberships.
+- Receives organization-scoped roles through `Membership`.
+- Can upload files, review recommendations, generate reports, and appear in audit logs depending on future permissions.
 
-### Role
+### Membership
 
-Represents an access level such as System Admin, Organization Admin, Executive, IP Counsel, Innovation Manager, Technical Contributor, or Viewer.
+Links a user to an organization and assigns an organization-scoped role such as System Admin, Organization Admin, Executive, IP Counsel, Innovation Manager, Technical Contributor, or Viewer.
 
-Future implementation should decide whether roles are global, organization-scoped, project-scoped, or a combination.
+This keeps product records tenant-owned while allowing the user identity model to support multiple organizations later.
 
 ### Project
 
@@ -60,18 +60,17 @@ Examples:
 
 Represents a stored file and its processing status.
 
-Candidate fields:
+Implemented fields:
 
 - `id`
 - `organizationId`
 - `projectId`
-- `uploadedByUserId`
-- `originalFileName`
-- `storageKey`
+- `filename`
+- `originalFilename`
 - `mimeType`
+- `storagePath`
 - `sizeBytes`
-- `processingStatus`
-- `extractedText`
+- `uploadedById`
 - `createdAt`
 - `updatedAt`
 
@@ -81,23 +80,27 @@ Represents proof or supporting context linked to an innovation.
 
 Evidence may come from uploaded files, notes, extracted text, meeting summaries, source code references, or manual entries.
 
+`EvidenceItem` includes optional links to `UploadedFile` and `InnovationRecord` so evidence can support a specific record while still allowing standalone evidence intake.
+
 ### InnovationRecord
 
 Represents a possible or confirmed innovation.
 
-Candidate fields:
+Implemented fields:
 
 - `title`
 - `summary`
-- `problem`
-- `solution`
-- `businessValue`
-- `technicalNovelty`
-- `status`
-- `classification`
+- `technicalProblem`
+- `technicalSolution`
+- `technicalImprovement`
+- `commercialValueNotes`
+- `strategicImportance`
+- `riskLevel`
+- `reviewStatus`
+- `innovationStatus`
+- `ipRecommendationType`
+- `aiGenerated`
 - `confidenceScore`
-- `reviewedByUserId`
-- `reviewedAt`
 
 Classification values should include patent candidate, trade secret candidate, defensive publication candidate, copyright/software asset, AI asset, and needs review.
 
@@ -153,14 +156,22 @@ Examples:
 
 ## Seed Data
 
-When the MVP models are implemented, add seed data for:
+The Prisma seed script at `prisma/seed.mjs` creates demo data for:
 
 - One demo organization
-- Several demo users with different roles
-- One or two projects
+- Three demo users with different organization-scoped roles
+- Two projects
 - Example uploaded file records
-- Example draft and accepted Innovation Records
+- Example evidence items
+- Example draft Innovation Records requiring human review
+- Inventor and contributor records
+- IP recommendations
+- Patent and trade secret records
+- AI assets
+- Competitors
 - Example reports and audit logs
+
+The seed data uses cautious legal and product language such as "potential patent candidate," "potential trade secret candidate," "recommended for review," and "requires human review."
 
 ## Migration Guidance
 

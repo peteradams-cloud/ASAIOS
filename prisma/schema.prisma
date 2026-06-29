@@ -7,33 +7,428 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  SYSTEM_ADMIN
+  ORGANIZATION_ADMIN
+  EXECUTIVE
+  IP_COUNSEL
+  INNOVATION_MANAGER
+  TECHNICAL_CONTRIBUTOR
+  VIEWER
+}
+
+enum InnovationStatus {
+  DRAFT
+  NEEDS_REVIEW
+  UNDER_REVIEW
+  POTENTIAL_PATENT_CANDIDATE
+  POTENTIAL_TRADE_SECRET_CANDIDATE
+  DEFENSIVE_PUBLICATION_CANDIDATE
+  COPYRIGHT_SOFTWARE_ASSET
+  AI_ASSET
+  APPROVED
+  ARCHIVED
+}
+
+enum IPRecommendationType {
+  POTENTIAL_PATENT_CANDIDATE
+  POTENTIAL_TRADE_SECRET_CANDIDATE
+  DEFENSIVE_PUBLICATION_CANDIDATE
+  COPYRIGHT_SOFTWARE_ASSET
+  AI_ASSET
+  RECOMMENDED_FOR_REVIEW
+  NO_RECOMMENDATION
+}
+
+enum ReviewStatus {
+  DRAFT
+  NEEDS_REVIEW
+  UNDER_REVIEW
+  ATTORNEY_REVIEW_REQUIRED
+  BUSINESS_REVIEW_REQUIRED
+  TECHNICAL_VALIDATION_REQUIRED
+  APPROVED
+  REJECTED
+  MERGED
+  ARCHIVED
+}
+
+enum EvidenceType {
+  FILE
+  NOTE
+  EXTRACTED_TEXT
+  MEETING_NOTE
+  SOURCE_CODE_REFERENCE
+  PRODUCT_DOCUMENTATION
+  TECHNICAL_SPECIFICATION
+  RESEARCH_MATERIAL
+}
+
+enum ReportType {
+  INNOVATION_DISCOVERY
+  PATENT_STRATEGY_RECOMMENDATION
+}
+
+enum RiskLevel {
+  UNKNOWN
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum StrategicImportance {
+  UNKNOWN
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ConfidentialityLevel {
+  PUBLIC
+  INTERNAL
+  CONFIDENTIAL
+  RESTRICTED
+  TRADE_SECRET
+}
+
+enum AIAssetType {
+  MODEL
+  PROMPT
+  AGENT
+  DATASET
+  EVALUATION_METHOD
+  AUTOMATION_WORKFLOW
+  OTHER
+}
+
+enum PatentMatterStatus {
+  POTENTIAL_CANDIDATE
+  COUNSEL_REVIEW
+  PROVISIONAL_DRAFT
+  FILED
+  ABANDONED
+  ARCHIVED
+}
+
+enum TradeSecretStatus {
+  POTENTIAL_CANDIDATE
+  UNDER_REVIEW
+  ACTIVE
+  RETIRED
+  ARCHIVED
+}
+
 model Organization {
   id        String   @id @default(cuid())
   name      String
-  slug      String   @unique
+  domain    String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  users     User[]
-  workspaces Workspace[]
+
+  memberships          Membership[]
+  projects             Project[]
+  uploadedFiles        UploadedFile[]
+  evidenceItems        EvidenceItem[]
+  innovationRecords    InnovationRecord[]
+  inventorContributors InventorContributor[]
+  ipRecommendations    IPRecommendation[]
+  patentMatters        PatentMatter[]
+  tradeSecretRecords   TradeSecretRecord[]
+  aiAssets             AIAsset[]
+  competitors          Competitor[]
+  reports              Report[]
+  auditLogs            AuditLog[]
 }
 
 model User {
-  id             String       @id @default(cuid())
-  email          String       @unique
-  name           String?
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships             Membership[]
+  uploadedFiles           UploadedFile[]
+  reviewedRecommendations IPRecommendation[] @relation("RecommendationReviewer")
+  generatedReports        Report[]           @relation("ReportGenerator")
+  auditLogs               AuditLog[]
 }
 
-model Workspace {
-  id             String       @id @default(cuid())
-  name           String
+model Membership {
+  id             String   @id @default(cuid())
+  userId         String
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  role           UserRole
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@index([role])
+}
+
+model Project {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  status         String   @default("active")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedFiles     UploadedFile[]
+  evidenceItems     EvidenceItem[]
+  innovationRecords InnovationRecord[]
 
   @@index([organizationId])
+  @@index([organizationId, status])
+}
+
+model UploadedFile {
+  id               String   @id @default(cuid())
+  organizationId   String
+  projectId        String
+  filename         String
+  originalFilename String
+  mimeType         String
+  storagePath      String
+  sizeBytes        BigInt
+  uploadedById     String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedBy    User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  evidenceItems EvidenceItem[]
+
+  @@index([organizationId])
+  @@index([organizationId, projectId])
+  @@index([uploadedById])
+}
+
+model EvidenceItem {
+  id                   String               @id @default(cuid())
+  organizationId       String
+  projectId            String
+  uploadedFileId       String?
+  innovationRecordId   String?
+  title                String
+  description          String?
+  evidenceType         EvidenceType
+  source               String?
+  confidentialityLevel ConfidentialityLevel @default(CONFIDENTIAL)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedFile     UploadedFile?     @relation(fields: [uploadedFileId], references: [id], onDelete: SetNull)
+  innovationRecord InnovationRecord? @relation(fields: [innovationRecordId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([organizationId, projectId])
+  @@index([uploadedFileId])
+  @@index([innovationRecordId])
+  @@index([evidenceType])
+  @@index([confidentialityLevel])
+}
+
+model InnovationRecord {
+  id                   String               @id @default(cuid())
+  organizationId       String
+  projectId            String
+  title                String
+  summary              String
+  technicalProblem     String?
+  technicalSolution    String?
+  technicalImprovement String?
+  commercialValueNotes String?
+  strategicImportance  StrategicImportance  @default(UNKNOWN)
+  riskLevel            RiskLevel            @default(UNKNOWN)
+  reviewStatus         ReviewStatus         @default(DRAFT)
+  innovationStatus     InnovationStatus     @default(DRAFT)
+  ipRecommendationType IPRecommendationType @default(RECOMMENDED_FOR_REVIEW)
+  aiGenerated          Boolean              @default(false)
+  confidenceScore      Float?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project              Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  evidenceItems        EvidenceItem[]
+  inventorContributors InventorContributor[]
+  ipRecommendations    IPRecommendation[]
+  patentMatters        PatentMatter[]
+  tradeSecretRecords   TradeSecretRecord[]
+  aiAssets             AIAsset[]
+
+  @@index([organizationId])
+  @@index([organizationId, projectId])
+  @@index([innovationStatus])
+  @@index([reviewStatus])
+  @@index([ipRecommendationType])
+  @@index([strategicImportance])
+  @@index([riskLevel])
+}
+
+model InventorContributor {
+  id                  String   @id @default(cuid())
+  organizationId      String
+  innovationRecordId  String
+  name                String
+  email               String?
+  role                String?
+  contributionSummary String?
+  evidenceBasis       String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  innovationRecord InnovationRecord @relation(fields: [innovationRecordId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([innovationRecordId])
+  @@index([email])
+}
+
+model IPRecommendation {
+  id                 String               @id @default(cuid())
+  organizationId     String
+  innovationRecordId String
+  recommendationType IPRecommendationType
+  rationale          String
+  reviewerId         String?
+  reviewedAt         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  innovationRecord InnovationRecord @relation(fields: [innovationRecordId], references: [id], onDelete: Cascade)
+  reviewer         User?            @relation("RecommendationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([innovationRecordId])
+  @@index([recommendationType])
+  @@index([reviewerId])
+}
+
+model PatentMatter {
+  id                 String             @id @default(cuid())
+  organizationId     String
+  innovationRecordId String
+  title              String
+  status             PatentMatterStatus @default(POTENTIAL_CANDIDATE)
+  filingType         String?
+  applicationNumber  String?
+  filingDate         DateTime?
+  notes              String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  innovationRecord InnovationRecord @relation(fields: [innovationRecordId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([innovationRecordId])
+  @@index([status])
+}
+
+model TradeSecretRecord {
+  id                 String            @id @default(cuid())
+  organizationId     String
+  innovationRecordId String
+  title              String
+  protectionMeasures String?
+  accessRestrictions String?
+  status             TradeSecretStatus @default(POTENTIAL_CANDIDATE)
+  notes              String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  innovationRecord InnovationRecord @relation(fields: [innovationRecordId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([innovationRecordId])
+  @@index([status])
+}
+
+model AIAsset {
+  id                        String      @id @default(cuid())
+  organizationId            String
+  relatedInnovationRecordId String?
+  name                      String
+  assetType                 AIAssetType
+  description               String?
+  owner                     String?
+  notes                     String?
+  createdAt                 DateTime    @default(now())
+  updatedAt                 DateTime    @updatedAt
+
+  organization            Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  relatedInnovationRecord InnovationRecord? @relation(fields: [relatedInnovationRecordId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([relatedInnovationRecordId])
+  @@index([assetType])
+}
+
+model Competitor {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  website        String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([name])
+}
+
+model Report {
+  id             String     @id @default(cuid())
+  organizationId String
+  reportType     ReportType
+  title          String
+  content        String
+  generatedById  String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  generatedBy  User?        @relation("ReportGenerator", fields: [generatedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([reportType])
+  @@index([generatedById])
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String?
+  action         String
+  entityType     String
+  entityId       String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }
